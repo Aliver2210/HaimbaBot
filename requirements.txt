@@ -1,4 +1,8 @@
 discord.py
 youtube_dl
 ffmpeg-python
-dotenv
+dotenv-python
+ffmpeg
+dotenv-python
+spotipy
+PyNaCl

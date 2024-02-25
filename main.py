@@ -1,6 +1,5 @@
-import dotenv
-from dotenv import load_dotenv
 import os
+from dotenv import load_dotenv
 import discord
 from discord.ext import commands
 import youtube_dl
