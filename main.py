@@ -1,16 +1,21 @@
 import os
-from dotenv import load_dotenv
+#from dotenv import load_dotenv
 import discord
 from discord.ext import commands
-import youtube_dl
+#import youtube_dl
+import asyncio
+import yt_dlp as youtube_dl
 import ffmpeg
 import spotipy
 from spotipy.oauth2 import SpotifyClientCredentials
+import json
+#load_dotenv()
 
-load_dotenv()
+with open("secrets.json", "r") as f:
+    my_secrets = json.load(f)
 
-PREFIX = os.environ.get("PREFIX")
-TOKEN = os.environ.get("TOKEN")
+PREFIX = my_secrets.get("PREFIX")
+TOKEN = my_secrets.get("TOKEN")
 
 intents = discord.Intents.default()
 intents.typing = False
@@ -20,8 +25,8 @@ intents.message_content = True
 bot = commands.Bot(command_prefix=PREFIX, intents=intents)
 
 # Spotify API configuration
-spotify_client_id = os.environ.get("SPOTIPY_CLIENT_ID")
-spotify_client_secret = os.environ.get("SPOTIPY_CLIENT_SECRET")
+spotify_client_id = my_secrets.get("SPOTIPY_CLIENT_ID")
+spotify_client_secret = my_secrets.get("SPOTIPY_CLIENT_SECRET")
 print(f"Spotify Client ID: {spotify_client_id}")
 print(f"Spotify Client Secret: {spotify_client_secret}")
 print(f"Token: {TOKEN}")
@@ -51,8 +56,12 @@ async def join(ctx):
 @bot.command()
 async def play(ctx, query):
     if ctx.voice_client is None:
-        await ctx.send("I'm not in a voice channel. Use **ap.join** to invite me.")
-        return
+        if ctx.author.voice and ctx.author.voice.channel:
+            channel = ctx.author.voice.channel
+            await channel.connect()
+        else:
+            await ctx.send("You need to be in a voice channel to use this command.")
+            return
 
     if "spotify.com/track/" in query:
         track_id = query.split("/")[-1].split("?")[0]
@@ -87,7 +96,68 @@ async def play(ctx, query):
                 ctx.voice_client.play(discord.FFmpegPCMAudio(url))
             else:
                 await ctx.send("No YouTube video found for your query.")
+    if ctx.voice_client.is_playing():
+        print("Bot is currently playing.")
+    else:
+        print("Bot is not playing.")
 
+@bot.command()
+async def play_playlist(ctx, playlist_url):
+    if ctx.voice_client is None:
+        if ctx.author.voice and ctx.author.voice.channel:
+            channel = ctx.author.voice.channel
+            await channel.connect()
+        else:
+            await ctx.send("You need to be in a voice channel to use this command.")
+            return
+
+    if "open.spotify.com/playlist/" in playlist_url:
+        playlist_id = playlist_url.split("/")[-1].split("?")[0]
+        playlist = sp.playlist(playlist_id)
+
+        if not playlist["tracks"]["items"]:
+            await ctx.send("The Spotify playlist is empty.")
+            return
+
+        for track_item in playlist["tracks"]["items"]:
+            track = track_item["track"]
+            if "preview_url" in track and track["preview_url"]:
+                url = track["preview_url"]
+                ctx.voice_client.stop()
+                ctx.voice_client.play(discord.FFmpegPCMAudio(url))
+                while ctx.voice_client.is_playing():
+                    await asyncio.sleep(1)
+            else:
+                await ctx.send(f"No preview available for the track: {track['name']}")
+
+    elif "youtube.com/playlist" in playlist_url:
+        ydl_opts = {
+            "format": "bestaudio/best",
+            "postprocessors": [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "mp3",
+                    "preferredquality": "192",
+                }
+            ],
+            "extract_flat": True,
+            "verbose": True,
+            "geo_bypass": True,
+        }
+
+        with youtube_dl.YoutubeDL(ydl_opts) as ydl:
+            playlist_info = ydl.extract_info(playlist_url, download=False)
+            if "entries" in playlist_info and playlist_info["entries"]:
+                for entry in playlist_info["entries"]:
+                    url = entry["url"]
+                    ctx.voice_client.stop()
+                    ctx.voice_client.play(discord.FFmpegPCMAudio(url))
+                    while ctx.voice_client.is_playing():
+                        await asyncio.sleep(1)
+            else:
+                await ctx.send("No videos found in the YouTube playlist.")
+    else:
+        await ctx.send("Invalid playlist link.")
 
 @bot.command()
 async def leave(ctx):

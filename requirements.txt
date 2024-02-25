@@ -1,8 +1,8 @@
 discord.py
 youtube_dl
 ffmpeg-python
-dotenv-python
 ffmpeg
 dotenv-python
 spotipy
 PyNaCl
+asyncio
