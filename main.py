@@ -111,53 +111,58 @@ async def play_playlist(ctx, playlist_url):
             await ctx.send("You need to be in a voice channel to use this command.")
             return
 
-    if "open.spotify.com/playlist/" in playlist_url:
-        playlist_id = playlist_url.split("/")[-1].split("?")[0]
-        playlist = sp.playlist(playlist_id)
+    try:
+        if "open.spotify.com/playlist/" in playlist_url:
+            playlist_id = playlist_url.split("/")[-1].split("?")[0]
+            playlist = sp.playlist(playlist_id)
 
-        if not playlist["tracks"]["items"]:
-            await ctx.send("The Spotify playlist is empty.")
-            return
+            if not playlist["tracks"]["items"]:
+                await ctx.send("The Spotify playlist is empty.")
+                return
 
-        for track_item in playlist["tracks"]["items"]:
-            track = track_item["track"]
-            if "preview_url" in track and track["preview_url"]:
-                url = track["preview_url"]
-                ctx.voice_client.stop()
-                ctx.voice_client.play(discord.FFmpegPCMAudio(url))
-                while ctx.voice_client.is_playing():
-                    await asyncio.sleep(1)
-            else:
-                await ctx.send(f"No preview available for the track: {track['name']}")
-
-    elif "youtube.com/playlist" in playlist_url:
-        ydl_opts = {
-            "format": "bestaudio/best",
-            "postprocessors": [
-                {
-                    "key": "FFmpegExtractAudio",
-                    "preferredcodec": "mp3",
-                    "preferredquality": "192",
-                }
-            ],
-            "extract_flat": True,
-            "verbose": True,
-            "geo_bypass": True,
-        }
-
-        with youtube_dl.YoutubeDL(ydl_opts) as ydl:
-            playlist_info = ydl.extract_info(playlist_url, download=False)
-            if "entries" in playlist_info and playlist_info["entries"]:
-                for entry in playlist_info["entries"]:
-                    url = entry["url"]
+            for track_item in playlist["tracks"]["items"]:
+                track = track_item["track"]
+                if "preview_url" in track and track["preview_url"]:
+                    url = track["preview_url"]
                     ctx.voice_client.stop()
                     ctx.voice_client.play(discord.FFmpegPCMAudio(url))
                     while ctx.voice_client.is_playing():
                         await asyncio.sleep(1)
-            else:
-                await ctx.send("No videos found in the YouTube playlist.")
-    else:
-        await ctx.send("Invalid playlist link.")
+                else:
+                    await ctx.send(f"No preview available for the track: {track['name']}")
+
+        elif "youtube.com/playlist" in playlist_url:
+            ydl_opts = {
+                "format": "bestaudio/best",
+                "postprocessors": [
+                    {
+                        "key": "FFmpegExtractAudio",
+                        "preferredcodec": "mp3",
+                        "preferredquality": "192",
+                    }
+                ],
+                "extract_flat": True,
+                "verbose": True,
+                "geo_bypass": True,
+            }
+
+            with youtube_dl.YoutubeDL(ydl_opts) as ydl:
+                playlist_info = ydl.extract_info(playlist_url, download=False)
+                if "entries" in playlist_info and playlist_info["entries"]:
+                    for entry in playlist_info["entries"]:
+                        url = entry["url"]
+                        ctx.voice_client.stop()
+                        ctx.voice_client.play(discord.FFmpegPCMAudio(url))
+                        while ctx.voice_client.is_playing():
+                            await asyncio.sleep(1)
+                else:
+                    await ctx.send("No videos found in the YouTube playlist.")
+        else:
+            await ctx.send("Invalid playlist link.")
+
+    except Exception as e:
+        print(f"An error occurred: {e}")
+        await ctx.send("An error occurred while playing the playlist.")
 
 @bot.command()
 async def leave(ctx):
