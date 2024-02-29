@@ -7,6 +7,7 @@ import spotipy
 from spotipy.oauth2 import SpotifyClientCredentials
 import json
 import asyncio
+from discord_slash import cog_ext, SlashContext
 
 with open("secrets.json", "r") as f:
     my_secrets = json.load(f)
@@ -41,6 +42,16 @@ sp = spotipy.Spotify(
 async def on_ready():
     print(f"Logged in as {bot.user.name}")
 
+@bot.event
+async def on_voice_state_update(member, before, after):
+    # Automatically play the next song when the current song ends
+    guild = member.guild
+    if guild.voice_client and guild.voice_client.is_playing():
+        channel = guild.voice_client.channel
+        # Check if the bot is alone in the voice channel
+        if len(channel.members) == 1:
+            await play_next(guild)
+
 # Player Code
 @bot.command()
 async def join(ctx):
@@ -50,8 +61,19 @@ async def join(ctx):
     else:
         await ctx.send("You need to be in a voice channel to use this command.")
 
-@bot.command()
-async def play(ctx, query):
+@slash.slash(
+    name="play",
+    description="Play a song",
+    options=[
+        create_option(
+            name="query",
+            description="The song to play",
+            option_type=3,
+            required=True,
+        )
+    ],
+)
+async def play(ctx: SlashContext, query: str):
     if ctx.voice_client is None:
         if ctx.author.voice and ctx.author.voice.channel:
             channel = ctx.author.voice.channel
@@ -98,8 +120,19 @@ async def play(ctx, query):
     else:
         print("Bot is not playing.")
 
-@bot.command()
-async def play_playlist(ctx, playlist_url):
+@slash.slash(
+    name="play_playlist",
+    description="Play a song",
+    options=[
+        create_option(
+            name="playlist_url",
+            description="The song playlist to play",
+            option_type=3,
+            required=True,
+        )
+    ],
+)
+async def play_playlist(ctx: SlashContext, playlist_url: str):
     if ctx.voice_client is None:
         if ctx.author.voice and ctx.author.voice.channel:
             channel = ctx.author.voice.channel
@@ -161,8 +194,11 @@ async def play_playlist(ctx, playlist_url):
         print(f"An error occurred: {e}")
         await ctx.send("An error occurred while playing the playlist.")
 
-@bot.command()
-async def leave(ctx):
+@slash.slash(
+    name="leave",
+    description="Leave the voice channel",
+)
+async def leave(ctx: SlashContext):
     if ctx.voice_client:
         await ctx.voice_client.disconnect()
         # Clear the queue when leaving
@@ -170,24 +206,33 @@ async def leave(ctx):
     else:
         await ctx.send("I'm not in a voice channel.")
 
-@bot.command()
-async def pause(ctx):
+@slash.slash(
+    name="pause",
+    description="Pause the song",
+)
+async def pause(ctx: SlashContext):
     if ctx.voice_client and ctx.voice_client.is_playing():
         ctx.voice_client.pause()
         await ctx.send("Playback paused.")
     else:
         await ctx.send("I'm not currently playing anything.")
 
-@bot.command()
-async def resume(ctx):
+@slash.slash(
+    name="resume",
+    description="Resume the song",
+)
+async def play(ctx: SlashContext):
     if ctx.voice_client and ctx.voice_client.is_paused():
         ctx.voice_client.resume()
         await ctx.send("Playback resumed.")
     else:
         await ctx.send("I'm not currently paused.")
 
-@bot.command()
-async def skip(ctx):
+@slash.slash(
+    name="skip",
+    description="Skip the current song",
+)
+async def skip(ctx: SlashContext):
     if ctx.voice_client and ctx.voice_client.is_playing():
         ctx.voice_client.stop()
         await ctx.send("Skipped the current song.")
@@ -195,21 +240,17 @@ async def skip(ctx):
         await ctx.send("I'm not currently playing anything.")
 
 @bot.command()
-async def queue(ctx):
-    if song_queue:
-        queue_list = "\n".join([f"{index + 1}. {song}" for index, song in enumerate(song_queue)])
-        await ctx.send(f"Current Queue:\n{queue_list}")
-    else:
-        await ctx.send("The queue is empty.")
-
-async def play_next(ctx):
+async def play_next(guild):
     if song_queue:
         next_song = song_queue.pop(0)
-        ctx.voice_client.stop()
-        ctx.voice_client.play(discord.FFmpegPCMAudio(next_song))
-        await ctx.send(f"Now playing: {next_song}")
+        if guild.voice_client:
+            guild.voice_client.stop()
+            guild.voice_client.play(discord.FFmpegPCMAudio(next_song))
+            await guild.voice_client.channel.send(f"Now playing: {next_song}")
     else:
-        await ctx.send("The queue is empty.")
+        if guild.voice_client:
+            await guild.voice_client.channel.send("The queue is empty.")
+
 
 # Moderation Code
 @bot.command()
@@ -261,12 +302,6 @@ async def add(ctx, query):
     else:
         await ctx.send("I need to be in a voice channel to add songs to the queue.")
 
-@bot.event
-async def on_voice_state_update(member, before, after):
-    # Automatically play the next song when the current song ends
-    if after.channel and after.channel.id == ctx.voice_client.channel.id and len(ctx.voice_client.channel.members) == 1 and ctx.voice_client.is_playing():
-        await play_next(ctx)
 
-# ... (rest of your code)
 
 bot.run(TOKEN)

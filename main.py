@@ -9,6 +9,7 @@ import ffmpeg
 import spotipy
 from spotipy.oauth2 import SpotifyClientCredentials
 import json
+from colorama import Fore, Style
 #load_dotenv()
 
 with open("secrets.json", "r") as f:
@@ -16,21 +17,27 @@ with open("secrets.json", "r") as f:
 
 PREFIX = my_secrets.get("PREFIX")
 TOKEN = my_secrets.get("TOKEN")
+guild_ids = [918166231478075434]
 
 intents = discord.Intents.default()
 intents.typing = False
 intents.presences = False
 intents.message_content = True
+intents.members = True
+intents.guilds = True
+intents.voice_states = True
 
 bot = commands.Bot(command_prefix=PREFIX, intents=intents)
+
+color_PINK = Fore.RED  + Style.DIM
 
 # Spotify API configuration
 spotify_client_id = my_secrets.get("SPOTIPY_CLIENT_ID")
 spotify_client_secret = my_secrets.get("SPOTIPY_CLIENT_SECRET")
-print(f"Spotify Client ID: {spotify_client_id}")
-print(f"Spotify Client Secret: {spotify_client_secret}")
-print(f"Token: {TOKEN}")
-print(f"Prefix: {PREFIX}")
+print(color_PINK + f"Spotify Client ID: {spotify_client_id}" + Style.RESET_ALL)
+print(color_PINK + f"Spotify Client Secret: {spotify_client_secret}" + Style.RESET_ALL)
+print(color_PINK + f"Token: {TOKEN}" + Style.RESET_ALL)
+print(Fore.BLUE + f"Prefix: {PREFIX}" + Style.RESET_ALL)
 sp = spotipy.Spotify(
     client_credentials_manager=SpotifyClientCredentials(
         client_id=spotify_client_id, client_secret=spotify_client_secret
@@ -40,8 +47,7 @@ sp = spotipy.Spotify(
 
 @bot.event
 async def on_ready():
-    print(f"Logged in as {bot.user.name}")
-
+    print(Fore.GREEN + f"Logged in as {bot.user.name}" + Style.RESET_ALL)
 
 # Player Code
 @bot.command()
@@ -52,9 +58,20 @@ async def join(ctx):
     else:
         await ctx.send("You need to be in a voice channel to use this command.")
 
-
-@bot.command()
-async def play(ctx, query):
+@bot.slash_command(
+    name="play",
+    description="Play a song from Spotify or YouTube",
+    guild_ids=guild_ids,
+    options=[
+        discord.Option(
+            name="query",
+            description="The URL of the song to play. Can be a Spotify or YouTube link.",
+            type=3,
+            required=True,
+        ),
+    ]
+)
+async def play(ctx, query: str):
     if ctx.voice_client is None:
         if ctx.author.voice and ctx.author.voice.channel:
             channel = ctx.author.voice.channel
@@ -101,8 +118,20 @@ async def play(ctx, query):
     else:
         print("Bot is not playing.")
 
-@bot.command()
-async def play_playlist(ctx, playlist_url):
+@bot.slash_command(
+    name="play_playlist",
+    description="Play a Spotify or YouTube playlist.",
+    guild_ids=guild_ids,
+    options=[
+        discord.Option(
+            name="playlist_url",
+            description="The URL of the playlist to play. Can be a Spotify or YouTube link.",
+            type=3,
+            required=True,
+        ),
+    ]
+)
+async def play_playlist(ctx, playlist_url: str):
     if ctx.voice_client is None:
         if ctx.author.voice and ctx.author.voice.channel:
             channel = ctx.author.voice.channel
@@ -163,6 +192,17 @@ async def play_playlist(ctx, playlist_url):
     except Exception as e:
         print(f"An error occurred: {e}")
         await ctx.send("An error occurred while playing the playlist.")
+
+@bot.slash_command(
+    name="pause",
+    description="Pause the song",
+)
+async def pause(ctx):
+    if ctx.voice_client and ctx.voice_client.is_playing():
+        ctx.voice_client.pause()
+        await ctx.send("Playback paused.")
+    else:
+        await ctx.send("I'm not currently playing anything.")
 
 @bot.command()
 async def leave(ctx):
