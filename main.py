@@ -1,8 +1,6 @@
 import os
-#from dotenv import load_dotenv
 import discord
 from discord.ext import commands
-#import youtube_dl
 import asyncio
 import yt_dlp as youtube_dl
 import ffmpeg
@@ -10,10 +8,9 @@ import spotipy
 from spotipy.oauth2 import SpotifyClientCredentials
 import json
 from colorama import Fore, Style
-#load_dotenv()
 
-with open("secrets.json", "r") as f:
-    my_secrets = json.load(f)
+with open("secrets.json", "r") as fmd:
+    my_secrets = json.load(fmd)
 
 PREFIX = my_secrets.get("PREFIX")
 TOKEN = my_secrets.get("TOKEN")
@@ -44,19 +41,20 @@ sp = spotipy.Spotify(
     )
 )
 
-
 @bot.event
 async def on_ready():
     print(Fore.GREEN + f"Logged in as {bot.user.name}" + Style.RESET_ALL)
 
-# Player Code
-@bot.command()
+@bot.slash_command()
 async def join(ctx):
+    await ctx.defer()
     if ctx.author.voice and ctx.author.voice.channel:
         channel = ctx.author.voice.channel
-        await channel.connect()
+        await ctx.author.voice.channel.connect()
     else:
         await ctx.send("You need to be in a voice channel to use this command.")
+        await ctx.responded()
+        return
 
 @bot.slash_command(
     name="play",
@@ -73,13 +71,14 @@ async def join(ctx):
 )
 async def play(ctx, query: str):
     if ctx.voice_client is None:
+        await ctx.defer()
         if ctx.author.voice and ctx.author.voice.channel:
-            channel = ctx.author.voice.channel
-            await channel.connect()
+            await ctx.author.voice.channel.connect()
         else:
-            await ctx.send("You need to be in a voice channel to use this command.")
+            await ctx.channel.send("You need to be in a voice channel to use this command.")
+            await ctx.responded()
             return
-
+    await ctx.defer()
     if "spotify.com/track/" in query:
         track_id = query.split("/")[-1].split("?")[0]
         track = sp.track(track_id)
@@ -87,8 +86,11 @@ async def play(ctx, query: str):
             url = track["preview_url"]
             ctx.voice_client.stop()
             ctx.voice_client.play(discord.FFmpegPCMAudio(url))
+            await ctx.responded()
         else:
+            await ctx.defer()
             await ctx.send("No preview available for this Spotify track.")
+            await ctx.responded()
     else:
         ydl_opts = {
             "format": "bestaudio/best",
@@ -99,20 +101,23 @@ async def play(ctx, query: str):
                     "preferredquality": "192",
                 }
             ],
-            "verbose": True,
+            "verbose": False,
             "extractor-retries": 10,
             "geo_bypass": True,
         }
 
         with youtube_dl.YoutubeDL(ydl_opts) as ydl:
+
             info = ydl.extract_info(f"ytsearch:{query}", download=False)
-            print(info)
+
             if "entries" in info and info["entries"]:
                 url = info["entries"][0]["url"]
                 ctx.voice_client.stop()
                 ctx.voice_client.play(discord.FFmpegPCMAudio(url))
+                ctx.responded()
             else:
                 await ctx.send("No YouTube video found for your query.")
+                await ctx.responded()
     if ctx.voice_client.is_playing():
         print("Bot is currently playing.")
     else:
@@ -133,13 +138,13 @@ async def play(ctx, query: str):
 )
 async def play_playlist(ctx, playlist_url: str):
     if ctx.voice_client is None:
+        await ctx.defer()
         if ctx.author.voice and ctx.author.voice.channel:
-            channel = ctx.author.voice.channel
-            await channel.connect()
+            await ctx.author.voice.channel.connect()
         else:
-            await ctx.send("You need to be in a voice channel to use this command.")
+            await ctx.channel.send("You need to be in a voice channel to use this command.")
+            await ctx.responded()
             return
-
     try:
         if "open.spotify.com/playlist/" in playlist_url:
             playlist_id = playlist_url.split("/")[-1].split("?")[0]
@@ -194,8 +199,21 @@ async def play_playlist(ctx, playlist_url: str):
         await ctx.send("An error occurred while playing the playlist.")
 
 @bot.slash_command(
+    name="resume",
+    description="Resume the current playback.",
+    guild_ids=guild_ids,
+)
+async def resume(ctx):
+    if ctx.voice_client and ctx.voice_client.is_paused():
+        ctx.voice_client.resume()
+        await ctx.send("Playback resumed.")
+    else:
+        await ctx.send("I'm not currently paused.")
+
+@bot.slash_command(
     name="pause",
-    description="Pause the song",
+    description="Pause the current playback.",
+    guild_ids=guild_ids,
 )
 async def pause(ctx):
     if ctx.voice_client and ctx.voice_client.is_playing():
@@ -204,34 +222,84 @@ async def pause(ctx):
     else:
         await ctx.send("I'm not currently playing anything.")
 
-@bot.command()
+@bot.slash_command(
+    name="leave",
+    description="Leave the voice channel.",
+    guild_ids=guild_ids,
+)
 async def leave(ctx):
     if ctx.voice_client:
         await ctx.voice_client.disconnect()
+        await ctx.send("I have left the voice channel.")
+        await ctx.responded
     else:
         await ctx.send("I'm not in a voice channel.")
 
 
-# Moderation Code
-@bot.command()
+@bot.slash_command(
+    name="ban",
+    description="Ban a member from the server",
+    guild_ids=guild_ids,
+    options=[
+        discord.Option(
+            name="member",
+            description="The member to ban",
+            type=6,
+            required=True,
+        ),
+        discord.Option(
+            name="reason",
+            description="The reason for the ban",
+            type=3,
+            required=False,
+        ),
+    ],
+)
 @commands.has_permissions(ban_members=True)
-async def ban(ctx, member: discord.Member, *, reason=None):
+async def ban(ctx, member: discord.Member, reason=None):
     await member.ban(reason=reason)
     await ctx.send(f"Banned {member.mention}")
 
-
-@bot.command()
+@bot.slash_command(
+    name="kick",
+    description="Kick a member from the server",
+    guild_ids=guild_ids,
+    options=[
+        discord.Option(
+            name="member",
+            description="The member to kick",
+            type=6,
+            required=True,
+        ),
+        discord.Option(
+            name="reason",
+            description="The reason for the kick",
+            type=3,
+            required=False,
+        ),
+    ],
+)
 @commands.has_permissions(kick_members=True)
-async def kick(ctx, member: discord.Member, *, reason=None):
+async def kick(ctx, member: discord.Member, reason=None):
     await member.kick(reason=reason)
     await ctx.send(f"Kicked {member.mention}")
 
-
-@bot.command()
+@bot.slash_command(
+    name="clear",
+    description="Clear a number of messages from the channel",
+    guild_ids=guild_ids,
+    options=[
+        discord.Option(
+            name="amount",
+            description="The number of messages to clear",
+            type=4,
+            required=False,
+        ),
+    ],
+)
 @commands.has_permissions(manage_messages=True)
 async def clear(ctx, amount=5):
     await ctx.channel.purge(limit=amount + 1)
     await ctx.send(f"Cleared {amount} messages.", delete_after=5)
-
 
 bot.run(TOKEN)
