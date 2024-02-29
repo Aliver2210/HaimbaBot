@@ -75,8 +75,7 @@ async def play(ctx, query: str):
         if ctx.author.voice and ctx.author.voice.channel:
             await ctx.author.voice.channel.connect()
         else:
-            await ctx.channel.send("You need to be in a voice channel to use this command.")
-            await ctx.responded()
+            await ctx.respond("You need to be in a voice channel to use this command.")
             return
     await ctx.defer()
     if "spotify.com/track/" in query:
@@ -86,11 +85,9 @@ async def play(ctx, query: str):
             url = track["preview_url"]
             ctx.voice_client.stop()
             ctx.voice_client.play(discord.FFmpegPCMAudio(url))
-            await ctx.responded()
+            await ctx.respond()
         else:
-            await ctx.defer()
-            await ctx.send("No preview available for this Spotify track.")
-            await ctx.responded()
+            await ctx.respond(f"No preview available for the track: {track['name']}")
     else:
         ydl_opts = {
             "format": "bestaudio/best",
@@ -114,10 +111,9 @@ async def play(ctx, query: str):
                 url = info["entries"][0]["url"]
                 ctx.voice_client.stop()
                 ctx.voice_client.play(discord.FFmpegPCMAudio(url))
-                ctx.responded()
+                ctx.respond()
             else:
-                await ctx.send("No YouTube video found for your query.")
-                await ctx.responded()
+                await ctx.respond("No YouTube video found for your query.")
     if ctx.voice_client.is_playing():
         print("Bot is currently playing.")
     else:
@@ -142,8 +138,7 @@ async def play_playlist(ctx, playlist_url: str):
         if ctx.author.voice and ctx.author.voice.channel:
             await ctx.author.voice.channel.connect()
         else:
-            await ctx.channel.send("You need to be in a voice channel to use this command.")
-            await ctx.responded()
+            await ctx.respond("You need to be in a voice channel to use this command.")
             return
     try:
         if "open.spotify.com/playlist/" in playlist_url:
@@ -151,7 +146,7 @@ async def play_playlist(ctx, playlist_url: str):
             playlist = sp.playlist(playlist_id)
 
             if not playlist["tracks"]["items"]:
-                await ctx.send("The Spotify playlist is empty.")
+                await ctx.respond("The Spotify playlist is empty.")
                 return
 
             for track_item in playlist["tracks"]["items"]:
@@ -163,7 +158,7 @@ async def play_playlist(ctx, playlist_url: str):
                     while ctx.voice_client.is_playing():
                         await asyncio.sleep(1)
                 else:
-                    await ctx.send(f"No preview available for the track: {track['name']}")
+                    await ctx.respond(f"No preview available for the track: {track['name']}")
 
         elif "youtube.com/playlist" in playlist_url:
             ydl_opts = {
@@ -176,7 +171,7 @@ async def play_playlist(ctx, playlist_url: str):
                     }
                 ],
                 "extract_flat": True,
-                "verbose": True,
+                "verbose": False,
                 "geo_bypass": True,
             }
 
@@ -190,13 +185,13 @@ async def play_playlist(ctx, playlist_url: str):
                         while ctx.voice_client.is_playing():
                             await asyncio.sleep(1)
                 else:
-                    await ctx.send("No videos found in the YouTube playlist.")
+                    await ctx.respond("No videos found in the YouTube playlist.")
         else:
-            await ctx.send("Invalid playlist link.")
+            await ctx.respond("Invalid playlist link.")
 
     except Exception as e:
         print(f"An error occurred: {e}")
-        await ctx.send("An error occurred while playing the playlist.")
+        await ctx.respond("An error occurred while playing the playlist.")
 
 @bot.slash_command(
     name="resume",
@@ -282,7 +277,7 @@ async def ban(ctx, member: discord.Member, reason=None):
 @commands.has_permissions(kick_members=True)
 async def kick(ctx, member: discord.Member, reason=None):
     await member.kick(reason=reason)
-    await ctx.send(f"Kicked {member.mention}")
+    await ctx.respond(f"Kicked {member.mention}")
 
 @bot.slash_command(
     name="clear",
@@ -299,7 +294,7 @@ async def kick(ctx, member: discord.Member, reason=None):
 )
 @commands.has_permissions(manage_messages=True)
 async def clear(ctx, amount=5):
-    await ctx.channel.purge(limit=amount + 1)
-    await ctx.send(f"Cleared {amount} messages.", delete_after=5)
+    await ctx.channel.purge(limit=int(amount) + 1)
+    await ctx.respond(f"Cleared {amount} messages.", delete_after=5)
 
 bot.run(TOKEN)
