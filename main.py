@@ -45,15 +45,19 @@ sp = spotipy.Spotify(
 async def on_ready():
     print(Fore.GREEN + f"Logged in as {bot.user.name}" + Style.RESET_ALL)
 
-@bot.slash_command()
+@bot.slash_command(
+        name="join",
+        description="Join the voice channel",
+        guild_ids=guild_ids,
+)
 async def join(ctx):
     await ctx.defer()
     if ctx.author.voice and ctx.author.voice.channel:
         channel = ctx.author.voice.channel
         await ctx.author.voice.channel.connect()
+        await ctx.respond(f"Joined {channel.mention}")
     else:
-        await ctx.send("You need to be in a voice channel to use this command.")
-        await ctx.responded()
+        await ctx.respond("You need to be in a voice channel to use this command.")
         return
 
 @bot.slash_command(
@@ -71,12 +75,13 @@ async def join(ctx):
 )
 async def play(ctx, query: str):
     if ctx.voice_client is None:
-        await ctx.defer()
         if ctx.author.voice and ctx.author.voice.channel:
+            channel = ctx.author.voice.channel
             await ctx.author.voice.channel.connect()
         else:
             await ctx.respond("You need to be in a voice channel to use this command.")
             return
+        
     await ctx.defer()
     if "spotify.com/track/" in query:
         track_id = query.split("/")[-1].split("?")[0]
@@ -85,7 +90,7 @@ async def play(ctx, query: str):
             url = track["preview_url"]
             ctx.voice_client.stop()
             ctx.voice_client.play(discord.FFmpegPCMAudio(url))
-            await ctx.respond()
+            await ctx.respond(f"Now playing: {track['name']}")
         else:
             await ctx.respond(f"No preview available for the track: {track['name']}")
     else:
@@ -111,7 +116,7 @@ async def play(ctx, query: str):
                 url = info["entries"][0]["url"]
                 ctx.voice_client.stop()
                 ctx.voice_client.play(discord.FFmpegPCMAudio(url))
-                ctx.respond()
+                await ctx.respond(f"**Now playing:** {info['entries'][0]['title']}")
             else:
                 await ctx.respond("No YouTube video found for your query.")
     if ctx.voice_client.is_playing():
@@ -287,7 +292,7 @@ async def kick(ctx, member: discord.Member, reason=None):
         discord.Option(
             name="amount",
             description="The number of messages to clear",
-            type=4,
+            type=3,
             required=False,
         ),
     ],
@@ -296,5 +301,9 @@ async def kick(ctx, member: discord.Member, reason=None):
 async def clear(ctx, amount=5):
     await ctx.channel.purge(limit=int(amount) + 1)
     await ctx.respond(f"Cleared {amount} messages.", delete_after=5)
+
+@bot.command()
+async def fuck(ctx, user: discord.User):
+    await ctx.send(f"Yeah {user.mention} is fucked by a fucking bot innit!")
 
 bot.run(TOKEN)
