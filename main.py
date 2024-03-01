@@ -226,6 +226,18 @@ async def pause(ctx):
         await ctx.respond("I'm not currently playing anything.")
 
 @bot.slash_command(
+        name="stop",
+        description="Stop the current playback.",
+        guild_ids=guild_ids
+)
+async def stop(ctx):
+    if ctx.voice_client and ctx.voice_client.is_playing():
+        ctx.voice_client.stop()
+        await ctx.respond("Playback stopped.")
+    else:
+        await ctx.respond("I'm not currently playing anything.")
+
+@bot.slash_command(
     name="leave",
     description="Leave the voice channel.",
     guild_ids=guild_ids
@@ -238,11 +250,11 @@ async def leave(ctx):
         await ctx.respond("I'm not in a voice channel.")
 
 @bot.slash_command(
-    name="send_to_channel",
+    name="send_msg",
     description="Send a message to a channel",
     options=[
         discord.Option(
-            name="channel",
+            name="channel_id",
             description="The channel to send the message to",
             type=7,
             required=True,
@@ -255,13 +267,20 @@ async def leave(ctx):
         ),
     ],
 )
-async def send_to_channel(ctx, channel_id: discord.TextChannel, *, message):
-    target_channel = bot.get_channel(int(channel_id))
+@commands.has_role('shabash')
+async def send_msg(ctx, channel_id: int, *, message):
+    print(f"Sending message to channel {channel_id}: {message}")
+    target_channel = bot.get_channel(channel_id)
+    print(f"Target channel: {target_channel}")
     if target_channel:
         await target_channel.send(message)
-        await ctx.send(f"Message sent to <#{channel_id}>.")
+        await ctx.respond(f"Message sent to <#{channel_id}>.")
     else:
-        await ctx.send("Channel not found.")
+        await ctx.respond("Channel not found.")
+@send_msg.error
+async def send_msg_error(ctx, error):
+    if isinstance(error, commands.MissingRole):
+        await ctx.respond(f'Sorry, {ctx.author.mention}, you don\'t have the required role.')
 
 @bot.slash_command(
     name="ban",
@@ -286,7 +305,10 @@ async def ban(ctx, member: discord.Member, *, reason=None):
     await member.ban(reason=reason)
     await ctx.respond(f"Banning {member.mention}", ephemeral=True)
     await ctx.send(f"{member.mention} has been banned.", ephemeral=True)
-
+@ban.error
+async def ban_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.respond(f'Sorry, {ctx.author.mention}, you don\'t have the required permissions.')
 
 @bot.slash_command(
         name="kick", 
@@ -323,6 +345,10 @@ async def kick(ctx, member: discord.Member, reason=None):
     except discord.HTTPException as e:
         await ctx.respond(f"Failed to kick {member.mention}.", ephemeral=True)
         print(f"Error kicking member: {e}")
+@kick.error
+async def kick_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.respond(f'Sorry, {ctx.author.mention}, you don\'t have the required permissions.')
 
 @bot.slash_command(
     name="clear",
@@ -336,16 +362,21 @@ async def kick(ctx, member: discord.Member, reason=None):
         ),
     ],
 )
+@commands.has_permissions(manage_messages=True)
 async def clear(ctx, amount: int = 5):
     try:
         print(f"Attempting to clear {amount} messages.")
         await ctx.channel.purge(limit=int(amount) + 1)
-        await ctx.respond("Clearing messages", ephemeral=True)
+        await ctx.respond(f"Cleared {amount} messages.", ephemeral=True)
     except discord.Forbidden:
         await ctx.respond("I don't have the necessary permissions to clear messages.", ephemeral=True)
     except Exception as e:
         await ctx.respond(f"An error occurred: {e}", ephemeral=True)
         print(f"Error in clear command: {e}")
+@clear.error
+async def clear_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.respond(f'Sorry, {ctx.author.mention}, you don\'t have the required permissions.')
 
 @bot.command()
 async def fuck(ctx, user: discord.User):

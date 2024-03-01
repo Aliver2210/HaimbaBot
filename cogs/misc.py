@@ -17,7 +17,6 @@ with open("secrets.json", "r") as fmd:
 PREFIX = my_secrets.get("PREFIX")
 TOKEN = my_secrets.get("TOKEN")
 guild_ids = [918166231478075434]
-from discord.ext import commands
 
 class Misc(commands.Cog):
     def __init__(self, bot):
