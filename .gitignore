@@ -1,3 +1,6 @@
 *.env
 secrets.json
 \librespot
+__main__.py
+__pycache__
+```
