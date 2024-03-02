@@ -250,37 +250,47 @@ async def leave(ctx):
         await ctx.respond("I'm not in a voice channel.")
 
 @bot.slash_command(
-    name="send_msg",
-    description="Send a message to a channel",
+    name="announce",
+    description="Announce a message to a specific channels.",
     options=[
         discord.Option(
-            name="channel_id",
-            description="The channel to send the message to",
+            name="channel",
+            description="The channel to send the announcement to.",
             type=7,
             required=True,
         ),
         discord.Option(
-            name="message",
-            description="The message to send",
+            name="announcement", 
+            description="The content of the announcement.",
             type=3,
             required=True,
         ),
     ],
 )
-@commands.has_role('shabash')
-async def send_msg(ctx, channel_id: int, *, message):
-    print(f"Sending message to channel {channel_id}: {message}")
-    target_channel = bot.get_channel(channel_id)
-    print(f"Target channel: {target_channel}")
-    if target_channel:
-        await target_channel.send(message)
-        await ctx.respond(f"Message sent to <#{channel_id}>.")
-    else:
-        await ctx.respond("Channel not found.")
-@send_msg.error
-async def send_msg_error(ctx, error):
-    if isinstance(error, commands.MissingRole):
-        await ctx.respond(f'Sorry, {ctx.author.mention}, you don\'t have the required role.')
+@commands.has_permissions(manage_messages=True)
+async def announce(ctx, channel: discord.TextChannel, announcement: str):
+    try:
+        channel = channel.rstrip('>')
+        channel = channel.lstrip('<')
+        channel = channel.lstrip('#')
+        channel = bot.get_channel(int(channel))
+        print(f"Channel: {channel}")
+        if not ctx.author.guild_permissions.manage_messages:
+            await ctx.respond(f"Sorry, {ctx.author.mention}, you need the 'Manage Messages' permission to use this command.")
+            return
+        if channel.guild != ctx.guild:
+            await ctx.respond("The specified channel is not in this server.")
+            return
+        await channel.send(f"**Announcement:** {announcement}")
+        await ctx.respond("Announcement sent successfully.")
+
+    except discord.HTTPException as e:
+        print(f"An error occurred while sending the announcement: {e}")
+        await ctx.respond("An error occurred. Please try again later.")
+@announce.error
+async def announce_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.respond(f'Sorry, {ctx.author.mention}, you don\'t have the required permissions.')
 
 @bot.slash_command(
     name="ban",
