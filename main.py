@@ -1,6 +1,7 @@
 import os
 import discord
 from discord.ext import commands
+from discord import Activity, ActivityType
 import asyncio
 import yt_dlp as youtube_dl
 import ffmpeg
@@ -8,6 +9,7 @@ import spotipy
 from spotipy.oauth2 import SpotifyClientCredentials
 import json
 from colorama import Fore, Style
+import random
 
 with open("secrets.json", "r") as fmd:
     my_secrets = json.load(fmd)
@@ -41,9 +43,17 @@ sp = spotipy.Spotify(
     )
 )
 
+diff_activities = ['with your feelings', 'with my gf', 'with your gf', 'with your bestfriend'] 
+
 @bot.event
 async def on_ready():
+    await bot.change_presence(status=discord.Status.idle)
     print(Fore.GREEN + f"Logged in as {bot.user.name}" + Style.RESET_ALL)
+
+async def reset_activity():
+    activity = discord.Game(name=random.choice(diff_activities))
+    await bot.change_presence(status=discord.Status.idle, activity=activity)
+
 '''
 for filename in os.listdir('./cogs'):
     if filename.endswith('.py'):
@@ -55,6 +65,7 @@ bot.remove_command('help')
 @bot.slash_command(
         name="join",
         description="Join the voice channel",
+        guild_ids=guild_ids
 )
 async def join(ctx):
     await ctx.defer()
@@ -69,6 +80,7 @@ async def join(ctx):
 @bot.slash_command(
     name="play",
     description="Play a song from Spotify or YouTube",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="query",
@@ -96,6 +108,9 @@ async def play(ctx, query: str):
             ctx.voice_client.stop()
             ctx.voice_client.play(discord.FFmpegPCMAudio(url))
             await ctx.respond(f"Now playing: {track['name']}")
+            song_name = track["name"]
+            listening_status = discord.Activity(type=discord.ActivityType.listening, name=song_name)
+            await bot.change_presence(status=discord.Status.idle, activity=listening_status)
         else:
             await ctx.respond(f"No preview available for the track: {track['name']}")
     else:
@@ -122,6 +137,9 @@ async def play(ctx, query: str):
                 ctx.voice_client.stop()
                 ctx.voice_client.play(discord.FFmpegPCMAudio(url))
                 await ctx.respond(f"**Now playing:** {info['entries'][0]['title']}")
+                song_name = info["entries"][0]["title"]
+                listening_status = discord.Activity(type=discord.ActivityType.listening, name=song_name)
+                await bot.change_presence(status=discord.Status.idle, activity=listening_status)
             else:
                 await ctx.respond("No YouTube video found for your query.")
     if ctx.voice_client.is_playing():
@@ -132,6 +150,7 @@ async def play(ctx, query: str):
 @bot.slash_command(
     name="play_playlist",
     description="Play a Spotify or YouTube playlist.",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="playlist_url",
@@ -206,6 +225,7 @@ async def play_playlist(ctx, playlist_url: str):
 @bot.slash_command(
     name="resume",
     description="Resume the current playback.",
+    guild_ids=guild_ids
 )
 async def resume(ctx):
     if ctx.voice_client and ctx.voice_client.is_paused():
@@ -217,6 +237,7 @@ async def resume(ctx):
 @bot.slash_command(
     name="pause",
     description="Pause the current playback.",
+    guild_ids=guild_ids
 )
 async def pause(ctx):
     if ctx.voice_client and ctx.voice_client.is_playing():
@@ -252,6 +273,7 @@ async def leave(ctx):
 @bot.slash_command(
     name="announce",
     description="Announce a message to a specific channels.",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="channel",
@@ -281,8 +303,8 @@ async def announce(ctx, channel: discord.TextChannel, announcement: str):
         if channel.guild != ctx.guild:
             await ctx.respond("The specified channel is not in this server.")
             return
-        await channel.send(f"**Announcement:** {announcement}")
-        await ctx.respond("Announcement sent successfully.")
+        await channel.send(f"{announcement}")
+        await ctx.respond("Announcement sent successfully.", ephemeral=True)
 
     except discord.HTTPException as e:
         print(f"An error occurred while sending the announcement: {e}")
@@ -295,6 +317,7 @@ async def announce_error(ctx, error):
 @bot.slash_command(
     name="ban",
     description="Ban a member from the server",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="member",
@@ -323,6 +346,7 @@ async def ban_error(ctx, error):
 @bot.slash_command(
         name="kick", 
         description="Kick a member from the server",
+        guild_ids=guild_ids,
         options=[
             discord.Option(
                 name="member",
@@ -363,6 +387,7 @@ async def kick_error(ctx, error):
 @bot.slash_command(
     name="clear",
     description="Clear messages from the channel",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="amount",

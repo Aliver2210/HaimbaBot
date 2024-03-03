@@ -44,6 +44,7 @@ sp = spotipy.Spotify(
 @bot.event
 async def on_ready():
     print(Fore.GREEN + f"Logged in as {bot.user.name}" + Style.RESET_ALL)
+
 '''
 for filename in os.listdir('./cogs'):
     if filename.endswith('.py'):
@@ -55,6 +56,7 @@ bot.remove_command('help')
 @bot.slash_command(
         name="join",
         description="Join the voice channel",
+        guild_ids=guild_ids
 )
 async def join(ctx):
     await ctx.defer()
@@ -69,6 +71,7 @@ async def join(ctx):
 @bot.slash_command(
     name="play",
     description="Play a song from Spotify or YouTube",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="query",
@@ -132,6 +135,7 @@ async def play(ctx, query: str):
 @bot.slash_command(
     name="play_playlist",
     description="Play a Spotify or YouTube playlist.",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="playlist_url",
@@ -206,6 +210,7 @@ async def play_playlist(ctx, playlist_url: str):
 @bot.slash_command(
     name="resume",
     description="Resume the current playback.",
+    guild_ids=guild_ids
 )
 async def resume(ctx):
     if ctx.voice_client and ctx.voice_client.is_paused():
@@ -217,6 +222,7 @@ async def resume(ctx):
 @bot.slash_command(
     name="pause",
     description="Pause the current playback.",
+    guild_ids=guild_ids
 )
 async def pause(ctx):
     if ctx.voice_client and ctx.voice_client.is_playing():
@@ -252,6 +258,7 @@ async def leave(ctx):
 @bot.slash_command(
     name="announce",
     description="Announce a message to a specific channels.",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="channel",
@@ -295,6 +302,7 @@ async def announce_error(ctx, error):
 @bot.slash_command(
     name="ban",
     description="Ban a member from the server",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="member",
@@ -323,6 +331,7 @@ async def ban_error(ctx, error):
 @bot.slash_command(
         name="kick", 
         description="Kick a member from the server",
+        guild_ids=guild_ids,
         options=[
             discord.Option(
                 name="member",
@@ -363,6 +372,7 @@ async def kick_error(ctx, error):
 @bot.slash_command(
     name="clear",
     description="Clear messages from the channel",
+    guild_ids=guild_ids,
     options=[
         discord.Option(
             name="amount",
