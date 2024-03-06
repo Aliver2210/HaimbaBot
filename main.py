@@ -59,11 +59,11 @@ for filename in os.listdir('./cogs'):
 bot.remove_command('help')
 '''
 
-async def after_song_ends(ctx, query, error):
+async def after_song_ends(ctx, error):
     if error:
         print(f"An error occurred: {error}")
     else:
-        await update_rich_presence(ctx, query)
+        await update_rich_presence(ctx)
         disconnect_task.start(ctx)
 
 @tasks.loop(seconds=30)
@@ -72,23 +72,9 @@ async def disconnect_task(ctx):
         await ctx.voice_client.disconnect()
         print("Bot disconnected from voice channel.")
 
-async def update_rich_presence(ctx, query):
+async def update_rich_presence(ctx):
     if ctx.voice_client and not ctx.voice_client.is_playing():
         activity = discord.Game(name=random.choice(diff_activities))
-        await bot.change_presence(status=discord.Status.idle, activity=activity)
-    elif ctx.voice_client and ctx.voice_client.is_playing():
-        if "spotify.com/track/" in query:
-            track_id = query.split("/")[-1].split("?")[0]
-            spotify_url = f"https://open.spotify.com/track/{track_id}"
-            activity = discord.Game(name="Listening to Spotify", type=2, url=spotify_url)
-        elif "open.spotify.com/playlist" in query:
-            track_id = query.split("/")[-1].split("?")[0]
-            spotify_url = f"https://open.spotify.com/track/{track_id}"
-            activity = discord.Game(name="Listening to Spotify", type=2, url=spotify_url)
-        else:
-            video_url = query
-            activity = discord.Game(name="Watching on YouTube", type=2, url=video_url)
-
         await bot.change_presence(status=discord.Status.idle, activity=activity)
 
 @bot.slash_command(
@@ -141,9 +127,9 @@ async def play(ctx, query: str):
                 await ctx.respond(f"**Now playing**: {song_name}")
                 listening_status = discord.Activity(type=discord.ActivityType.listening, name=song_name)
                 await bot.change_presence(status=discord.Status.idle, activity=listening_status)
-                await after_song_ends(ctx, query, None)
+                await after_song_ends(ctx, None)
             except Exception as e:
-                await after_song_ends(ctx, None, e)
+                await after_song_ends(ctx, e)
         else:
             await ctx.respond(f"No preview available for the track: {track['name']}")
     else:
@@ -173,11 +159,13 @@ async def play(ctx, query: str):
                     await ctx.respond(f"**Now playing:** {song_name}")
                     listening_status = discord.Activity(type=discord.ActivityType.listening, name=song_name)
                     await bot.change_presence(status=discord.Status.idle, activity=listening_status)
-                    await after_song_ends(ctx, query, None)
+                    while ctx.voice_client.is_playing():
+                        await asyncio.sleep(1)
+                    await after_song_ends(ctx, None)
                 else:
                     await ctx.respond("No YouTube video found for your query.")
             except Exception as e:
-                await after_song_ends(ctx, None, e)
+                await after_song_ends(ctx, e)
     if ctx.voice_client.is_playing():
         print("Bot is currently playing.")
     else:
@@ -225,7 +213,7 @@ async def play_playlist(ctx, playlist_url: str):
                     await bot.change_presence(status=discord.Status.idle, activity=listening_status)
                     while ctx.voice_client.is_playing():
                         await asyncio.sleep(1)
-                    await after_song_ends(ctx, query, None)
+                    await after_song_ends(ctx, None)
                 else:
                     await ctx.respond(f"No preview available for the track: {track['name']}")
         elif "youtube.com/playlist" in playlist_url:
