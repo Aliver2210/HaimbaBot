@@ -4,6 +4,7 @@ from discord.ext import commands, tasks
 from discord import Activity, ActivityType
 import asyncio
 import yt_dlp as youtube_dl
+import logging
 import ffmpeg
 import spotipy
 from spotipy.oauth2 import SpotifyClientCredentials
@@ -17,7 +18,8 @@ with open("secrets.json", "r") as fmd:
 PREFIX = my_secrets.get("PREFIX")
 TOKEN = my_secrets.get("TOKEN")
 guild_ids = [918166231478075434,
-             1141743861551611984]
+             1141743861551611984,
+             1191602164116750356]
 
 intents = discord.Intents.default()
 intents.typing = False
@@ -129,43 +131,60 @@ async def play(ctx, query: str):
                 await bot.change_presence(status=discord.Status.idle, activity=listening_status)
                 await after_song_ends(ctx, None)
             except Exception as e:
+                logging.exception(f"An error occurred during playback: {e}")
                 await after_song_ends(ctx, e)
         else:
             await ctx.respond(f"No preview available for the track: {track['name']}")
     else:
         ydl_opts = {
             "format": "bestaudio/best",
-            "postprocessors": [
-                {
-                    "key": "FFmpegExtractAudio",
-                    "preferredcodec": "mp3",
-                    "preferredquality": "192",
-                }
+            "outtmpl": "downloads/%(title)s.%(ext)s",
+            "postprocessors": [{
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "mp3",
+                "preferredquality": "192",
+            }
             ],
-            "verbose": False,
-            "extractor-retries": 10,
-            "geo_bypass": True,
+            "verbose": True,
+            "quiet": False,
+            "no_warnings": True,
+            "default_search": "auto",
+            "source_address": "0.0.0.0",
         }
 
         with youtube_dl.YoutubeDL(ydl_opts) as ydl:
-
-            info = ydl.extract_info(f"ytsearch:{query}", download=False)
             try:
+                info = ydl.extract_info(query, download=True)
                 if "entries" in info and info["entries"]:
-                    url = info["entries"][0]["url"]
-                    ctx.voice_client.stop()
-                    ctx.voice_client.play(discord.FFmpegPCMAudio(url))
-                    song_name = info["entries"][0]["title"]
-                    await ctx.respond(f"**Now playing:** {song_name}")
-                    listening_status = discord.Activity(type=discord.ActivityType.listening, name=song_name)
-                    await bot.change_presence(status=discord.Status.idle, activity=listening_status)
-                    while ctx.voice_client.is_playing():
-                        await asyncio.sleep(1)
-                    await after_song_ends(ctx, None)
+                    entry = info["entries"][0]
+                    url = entry["url"]
+                    video_title = entry["title"]
+                    print(f"URL: {url}")
+                    print(f"Title: {video_title}")
+                elif "url" in info and "title" in info:
+                    url = info["url"]
+                    video_title = info["title"]
+                    print(f"URL: {url}")
+                    print(f"Title: {video_title}")
                 else:
-                    await ctx.respond("No YouTube video found for your query.")
+                    await ctx.send("Invalid YouTube video link or query.")
+                    return
+
+                audio_file = f"downloads/{video_title}.mp3"
+                ctx.voice_client.stop()
+                ctx.voice_client.play(discord.FFmpegPCMAudio(audio_file))
+                await ctx.send(f"**Now playing:** {video_title}")
+                listening_status = discord.Activity(type=discord.ActivityType.listening, name=video_title)
+                await bot.change_presence(status=discord.Status.idle, activity=listening_status)
+                while ctx.voice_client.is_playing():
+                    await asyncio.sleep(1)
+                await after_song_ends(ctx, None)
+                os.remove(audio_file)
+
             except Exception as e:
+                logging.exception(f"An error occurred during playback: {e}")
                 await after_song_ends(ctx, e)
+
     if ctx.voice_client.is_playing():
         print("Bot is currently playing.")
     else:
