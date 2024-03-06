@@ -167,13 +167,13 @@ async def play(ctx, query: str):
                     print(f"URL: {url}")
                     print(f"Title: {video_title}")
                 else:
-                    await ctx.send("Invalid YouTube video link or query.")
+                    await ctx.respond("Invalid YouTube video link or query.")
                     return
 
                 audio_file = f"downloads/{video_title}.mp3"
                 ctx.voice_client.stop()
                 ctx.voice_client.play(discord.FFmpegPCMAudio(audio_file))
-                await ctx.send(f"**Now playing:** {video_title}")
+                await ctx.respond(f"**Now playing:** {video_title}")
                 listening_status = discord.Activity(type=discord.ActivityType.listening, name=video_title)
                 await bot.change_presence(status=discord.Status.idle, activity=listening_status)
                 while ctx.voice_client.is_playing():
@@ -184,11 +184,6 @@ async def play(ctx, query: str):
             except Exception as e:
                 logging.exception(f"An error occurred during playback: {e}")
                 await after_song_ends(ctx, e)
-
-    if ctx.voice_client.is_playing():
-        print("Bot is currently playing.")
-    else:
-        print("Bot is not playing.")
 
 @bot.slash_command(
     name="play_playlist",
