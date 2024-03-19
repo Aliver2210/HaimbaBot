@@ -66,13 +66,14 @@ async def after_song_ends(ctx, error):
         print(f"An error occurred: {error}")
     else:
         await update_rich_presence(ctx)
-        disconnect_task.start(ctx)
-
+#        disconnect_task.start(ctx)
+'''
 @tasks.loop(seconds=30)
 async def disconnect_task(ctx):
     if ctx.voice_client and not ctx.voice_client.is_playing():
         await ctx.voice_client.disconnect()
         print("Bot disconnected from voice channel.")
+'''
 
 async def update_rich_presence(ctx):
     if ctx.voice_client and not ctx.voice_client.is_playing():
@@ -93,6 +94,16 @@ async def join(ctx):
     else:
         await ctx.respond("You need to be in a voice channel to use this command.", ephemeral=True)
         return
+
+async def play_audio(ctx, url, title):
+    ctx.voice_client.stop()
+    ctx.voice_client.play(discord.FFmpegPCMAudio(url))
+    await ctx.respond(f"**Now playing:** {title}")
+    listening_status = discord.Activity(type=discord.ActivityType.listening, name=title)
+    await bot.change_presence(status=discord.Status.idle, activity=listening_status)
+    while ctx.voice_client.is_playing():
+        await asyncio.sleep(1)
+    await after_song_ends(ctx, None)
 
 @bot.slash_command(
     name="play",
@@ -145,8 +156,7 @@ async def play(ctx, query: str):
                 "preferredquality": "192",
             }
             ],
-            "verbose": True,
-            "quiet": False,
+            "quiet": True,
             "no_warnings": True,
             "default_search": "auto",
             "source_address": "0.0.0.0",
@@ -199,38 +209,20 @@ async def play(ctx, query: str):
     ]
 )
 async def play_playlist(ctx, playlist_url: str):
-    if ctx.voice_client is None:
+    if ctx.voice_client is None or not ctx.voice_client.is_connected():
         await ctx.defer()
         if ctx.author.voice and ctx.author.voice.channel:
             await ctx.author.voice.channel.connect()
         else:
             await ctx.respond("You need to be in a voice channel to use this command.", ephemeral=True)
             return
+
     try:
         if "open.spotify.com/playlist/" in playlist_url:
-            playlist_id = playlist_url.split("/")[-1].split("?")[0]
-            playlist = sp.playlist(playlist_id)
-
-            if not playlist["tracks"]["items"]:
-                await ctx.respond("The Spotify playlist is empty.")
-                return
-
-            for track_item in playlist["tracks"]["items"]:
-                track = track_item["track"]
-                if "preview_url" in track and track["preview_url"]:
-                    url = track["preview_url"]
-                    ctx.voice_client.stop()
-                    ctx.voice_client.play(discord.FFmpegPCMAudio(url))
-                    song_name = track["name"]
-                    await ctx.respond(f"**Now playing**: {song_name}")
-                    listening_status = discord.Activity(type=discord.ActivityType.listening, name=song_name)
-                    await bot.change_presence(status=discord.Status.idle, activity=listening_status)
-                    while ctx.voice_client.is_playing():
-                        await asyncio.sleep(1)
-                    await after_song_ends(ctx, None)
-                else:
-                    await ctx.respond(f"No preview available for the track: {track['name']}")
+            # Handle Spotify playlist
+            await ctx.respond("Spotify playlists are not supported yet.")
         elif "youtube.com/playlist" in playlist_url:
+            # Handle YouTube playlist
             ydl_opts = {
                 "format": "bestaudio/best",
                 "postprocessors": [
@@ -240,8 +232,7 @@ async def play_playlist(ctx, playlist_url: str):
                         "preferredquality": "192",
                     }
                 ],
-                "extract_flat": True,
-                "verbose": False,
+                "quiet": True,
                 "geo_bypass": True,
             }
             with youtube_dl.YoutubeDL(ydl_opts) as ydl:
@@ -263,8 +254,21 @@ async def play_playlist(ctx, playlist_url: str):
         else:
             await ctx.respond("Invalid playlist link.")
     except Exception as e:
-        print(f"An error occurred: {e}")
+        logging.exception(f"An error occurred while playing the playlist: {e}")
         await ctx.respond("An error occurred while playing the playlist.")
+        await after_song_ends(ctx, e)
+
+@bot.slash_command(
+    name="skip",
+    description="Skip the currently playing song.",
+    guild_ids=guild_ids
+)
+async def skip(ctx):
+    if ctx.voice_client.is_playing():
+        ctx.voice_client.stop()
+        await ctx.respond("Song skipped.")
+    else:
+        await ctx.respond("No song is currently playing.")
 
 @bot.slash_command(
     name="resume",
