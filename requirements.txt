@@ -1,8 +1,9 @@
 discord.py
-youtube_dl
+yt-dlp
 ffmpeg-python
 ffmpeg
 dotenv-python
 spotipy
 PyNaCl
 asyncio
+colorama
